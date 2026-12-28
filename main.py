@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import asyncio
 import datetime
 import requests
@@ -38,7 +39,22 @@ prompt = f"""
 }}
 """
 
-response = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
+response = None
+models_to_try = ["gemini-2.5-flash-lite", "gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-2.0-flash"]
+for m in models_to_try:
+    try:
+        print("Trying model:", m)
+        response = client.models.generate_content(model=m, contents=prompt)
+        if response and response.text:
+            print("Success with model:", m)
+            break
+    except Exception as e:
+        print(f"Model {m} failed:", e)
+        time.sleep(3)
+
+if not response or not response.text:
+    raise RuntimeError("All Gemini models are currently busy. Try again in a few minutes.")
+
 clean_json = response.text.replace("```json", "").replace("```", "").strip()
 data = json.loads(clean_json)
 
