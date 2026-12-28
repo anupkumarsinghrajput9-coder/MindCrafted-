@@ -3,5 +3,6 @@ edge-tts
 gTTS
 requests
 moviepy==1.0.3
+pillow<10.0.0
 google-auth
 google-api-python-client
