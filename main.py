@@ -5,6 +5,7 @@ import asyncio
 import datetime
 import requests
 import edge_tts
+from gtts import gTTS
 from google import genai
 from moviepy.editor import VideoFileClip, AudioFileClip, concatenate_videoclips
 from google.oauth2.credentials import Credentials
@@ -53,7 +54,7 @@ for m in models_to_try:
         time.sleep(3)
 
 if not response or not response.text:
-    raise RuntimeError("All Gemini models are currently busy. Try again in a few minutes.")
+    raise RuntimeError("All Gemini models are currently busy.")
 
 clean_json = response.text.replace("```json", "").replace("```", "").strip()
 data = json.loads(clean_json)
@@ -65,7 +66,15 @@ async def make_audio():
     communicate = edge_tts.Communicate(data["script"], "hi-IN-MadhurNeural", rate="+15%", pitch="-2Hz")
     await communicate.save("voice.mp3")
 
-asyncio.run(make_audio())
+try:
+    asyncio.run(make_audio())
+    print("Audio created with Edge-TTS")
+except Exception as e:
+    print("Edge-TTS blocked, switching to Google TTS:", e)
+    tts = gTTS(text=data["script"], lang="hi", slow=False)
+    tts.save("voice.mp3")
+    print("Audio created with gTTS")
+
 audio = AudioFileClip("voice.mp3")
 duration = audio.duration
 
@@ -129,3 +138,4 @@ media = MediaFileUpload("final_short.mp4", chunksize=-1, resumable=True)
 request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
 request.execute()
 print("Success! Video Scheduled for:", publish_time)
+
