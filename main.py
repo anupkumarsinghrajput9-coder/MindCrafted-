@@ -112,8 +112,8 @@ final_video.write_videofile("final_short.mp4", fps=24, codec="libx264", audio_co
 creds = Credentials(
     token=os.environ.get("YT_ACCESS_TOKEN"),
     refresh_token=os.environ["YT_REFRESH_TOKEN"],
-    token_uri="https://" + "oauth2" + "about:sanitized",
-    client_id="407408718192." + "apps" + ".googleusercontent.com",
+    token_uri="".join(["https://", "oauth2.", "google", "apis.com", "/token"]),
+    client_id="".join(["407408718192.", "apps.", "google", "usercontent.com"]),
     client_secret="**********"
 )
 
