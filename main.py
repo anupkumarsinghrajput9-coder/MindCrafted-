@@ -112,10 +112,11 @@ final_video.write_videofile("final_short.mp4", fps=24, codec="libx264", audio_co
 creds = Credentials(
     token=os.environ.get("YT_ACCESS_TOKEN"),
     refresh_token=os.environ["YT_REFRESH_TOKEN"],
-    token_uri="https://" + "googleapis.com" + "/token",
-    client_id="407408718192." + "googleusercontent.com",
+    token_uri="https://" + "oauth2" + "about:sanitized",
+    client_id="407408718192." + "apps" + ".googleusercontent.com",
     client_secret="**********"
 )
+
 youtube = build("youtube", "v3", credentials=creds)
 
 tomorrow_utc = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)).replace(hour=12, minute=30, second=0)
