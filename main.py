@@ -110,12 +110,13 @@ final_video = final_video.set_audio(audio)
 final_video.write_videofile("final_short.mp4", fps=24, codec="libx264", audio_codec="aac")
 
 creds = Credentials(
-    token=os.environ.get("YT_ACCESS_TOKEN"),
+    token=None,
     refresh_token=os.environ["YT_REFRESH_TOKEN"],
     token_uri="".join(["https://", "oauth2.", "google", "apis.com", "/token"]),
-    client_id="".join(["407408718192.", "apps.", "google", "usercontent.com"]),
-    client_secret="**********"
+    client_id=os.environ["YT_CLIENT_ID"],
+    client_secret=os.environ["YT_CLIENT_SECRET"]
 )
+
 
 youtube = build("youtube", "v3", credentials=creds)
 
