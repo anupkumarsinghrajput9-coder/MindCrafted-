@@ -1,5 +1,6 @@
 google-genai
 edge-tts
+gTTS
 requests
 moviepy==1.0.3
 google-auth
