@@ -140,21 +140,24 @@ media = MediaFileUpload("final_short.mp4", chunksize=-1, resumable=True)
 request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
 request.execute()
 print("Success! Video Scheduled for:", publish_time)
-
 # --- Instagram Reels Auto-Upload ---
-ig_user_id = os.environ.get("IG_USER_ID")
-ig_token = os.environ.get("IG_ACCESS_TOKEN")
+ig_user_id = os.environ.get("IG_USER_ID", "").strip()
+ig_token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
 
 if ig_user_id and ig_token:
     try:
         print("Uploading video to temporary host for Instagram...")
-        catbox_url = "".join(["https://", "catbox.", "moe/user/api.php"])
+        litter_url = "".join(["https://", "litterbox.catbox.", "moe/resources/internals/api.php"])
         with open("final_short.mp4", "rb") as vf:
-            up_res = requests.post(catbox_url, data={"reqtype": "fileupload"}, files={"fileToUpload": vf})
+            up_res = requests.post(
+                litter_url,
+                data={"reqtype": "fileupload", "time": "24h"},
+                files={"fileToUpload": vf}
+            )
         video_public_url = up_res.text.strip()
         print("Public Video URL:", video_public_url)
 
-        graph_base = "".join(["https://", "graph.face","book.com","/v21.0/", ig_user_id])
+        graph_base = "".join(["https://", "graph.face", "book.com", "/v21.0/", ig_user_id])
         caption_text = f"{data['title']}\n\n{data['description']}"
         create_res = requests.post(
             f"{graph_base}/media",
@@ -173,7 +176,7 @@ if ig_user_id and ig_token:
             for _ in range(15):
                 time.sleep(10)
                 status_res = requests.get(
-                    "".join(["https://", "graph.face", "book.com","/v21.0/", container_id]),
+                    "".join(["https://", "graph.face", "book.com", "/v21.0/", container_id]),
                     params={"fields": "status_code", "access_token": ig_token}
                 ).json()
                 if status_res.get("status_code") == "FINISHED":
@@ -185,4 +188,3 @@ if ig_user_id and ig_token:
             print("Success! Instagram Reel Published:", pub_res)
     except Exception as ig_err:
         print("Instagram Upload Error:", ig_err)
-
