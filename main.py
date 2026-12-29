@@ -156,7 +156,8 @@ if ig_user_id and ig_token:
         subprocess.run(["git", "push"], check=True)
 
         repo_name = os.environ.get("GITHUB_REPOSITORY", "anupkumarsinghrajput9-coder/MindCrafted-")
-        video_public_url = f"https://githubusercontent.com{repo_name}/main/final_short.mp4"
+        raw_host = "".join(["https://", "raw.", "github", "usercontent.com", "/"])
+        video_public_url = f"{raw_host}{repo_name}/main/final_short.mp4"
         print("Public Video URL:", video_public_url)
         time.sleep(5)
 
