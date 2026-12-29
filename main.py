@@ -141,21 +141,24 @@ request = youtube.videos().insert(part="snippet,status", body=body, media_body=m
 request.execute()
 print("Success! Video Scheduled for:", publish_time)
 # --- Instagram Reels Auto-Upload ---
+import subprocess
+
 ig_user_id = os.environ.get("IG_USER_ID", "").strip()
 ig_token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
 
 if ig_user_id and ig_token:
     try:
-        print("Uploading video to temporary host for Instagram...")
-        litter_url = "".join(["https://", "litterbox.catbox.", "moe/resources/internals/api.php"])
-        with open("final_short.mp4", "rb") as vf:
-            up_res = requests.post(
-                litter_url,
-                data={"reqtype": "fileupload", "time": "24h"},
-                files={"fileToUpload": vf}
-            )
-        video_public_url = up_res.text.strip()
+        print("Uploading video to GitHub temporary branch for Instagram...")
+        subprocess.run(["git", "config", "--local", "user.email", "action@github.com"], check=True)
+        subprocess.run(["git", "config", "--local", "user.name", "GitHub Action"], check=True)
+        subprocess.run(["git", "add", "-f", "final_short.mp4"], check=True)
+        subprocess.run(["git", "commit", "-m", "Temp video for IG"], check=True)
+        subprocess.run(["git", "push"], check=True)
+
+        repo_name = os.environ.get("GITHUB_REPOSITORY", "anupkumarsinghrajput9-coder/MindCrafted-")
+        video_public_url = f"https://githubusercontent.com{repo_name}/main/final_short.mp4"
         print("Public Video URL:", video_public_url)
+        time.sleep(5)
 
         graph_base = "".join(["https://", "graph.face", "book.com", "/v21.0/", ig_user_id])
         caption_text = f"{data['title']}\n\n{data['description']}"
@@ -173,12 +176,13 @@ if ig_user_id and ig_token:
 
         container_id = create_res.get("id")
         if container_id:
-            for _ in range(15):
+            for _ in range(18):
                 time.sleep(10)
                 status_res = requests.get(
                     "".join(["https://", "graph.face", "book.com", "/v21.0/", container_id]),
                     params={"fields": "status_code", "access_token": ig_token}
                 ).json()
+                print("IG Status:", status_res)
                 if status_res.get("status_code") == "FINISHED":
                     break
             pub_res = requests.post(
@@ -186,5 +190,10 @@ if ig_user_id and ig_token:
                 data={"creation_id": container_id, "access_token": ig_token}
             ).json()
             print("Success! Instagram Reel Published:", pub_res)
+
+        subprocess.run(["git", "rm", "-f", "final_short.mp4"], check=True)
+        subprocess.run(["git", "commit", "-m", "Clean temp video"], check=True)
+        subprocess.run(["git", "push"], check=True)
     except Exception as ig_err:
         print("Instagram Upload Error:", ig_err)
+
