@@ -190,7 +190,25 @@ if ig_user_id and ig_token:
                 f"{graph_base}/media_publish",
                 data={"creation_id": container_id, "access_token": ig_token}
             ).json()
-            print("Success! Instagram Reel Published:", pub_res)
+            print("Success! Instagram Reel Published:", pub_res)        # --- Facebook Page Auto-Post (Reels/Video) ---
+        pages_url = "".join(["https://", "graph.face", "book.com", "/v21.0/", "me/accounts"])
+        pages_res = requests.get(pages_url, params={"access_token": ig_token}).json()
+        for pg in pages_res.get("data", []):
+            if "mindcrafted" in pg.get("name", "").lower():
+                pg_id = pg["id"]
+                pg_token = pg["access_token"]
+                fb_vid_url = "".join(["https://", "graph.face", "book.com", "/v21.0/", pg_id, "/videos"])
+                fb_res = requests.post(
+                    fb_vid_url,
+                    data={
+                        "file_url": video_public_url,
+                        "description": caption_text,
+                        "access_token": pg_token
+                    }
+                ).json()
+                print("Success! Facebook Page Video Published:", fb_res)
+                break
+
 
         subprocess.run(["git", "rm", "-f", "final_short.mp4"], check=True)
         subprocess.run(["git", "commit", "-m", "Clean temp video"], check=True)
