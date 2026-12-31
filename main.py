@@ -7,36 +7,38 @@ import requests
 import edge_tts
 from gtts import gTTS
 from google import genai
-from moviepy.editor import VideoFileClip, AudioFileClip, concatenate_videoclips
+from PIL import Image, ImageDraw, ImageFont
+import numpy as np
+from moviepy.editor import VideoFileClip, AudioFileClip, CompositeVideoClip, ImageClip, concatenate_videoclips
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-GEMINI_KEY = os.environ["GEMINI_API_KEY"]
-PIXABAY_KEY = os.environ["PIXABAY_API_KEY"]
+GEMINI_KEY = os.environ["GEMINI_API_KEY"].strip()
+PIXABAY_KEY = os.environ["PIXABAY_API_KEY"].strip()
 client = genai.Client(api_key=GEMINI_KEY)
 
 history_file = "history.txt"
 past_topics = open(history_file).read() if os.path.exists(history_file) else ""
 
 prompt = f"""
-तुम भारत के नंबर-1 वायरल Hindi Psychology YouTube Shorts क्रिएटर हो। 
-तुम्हारा काम एक ऐसा चौंकाने वाला 'Human Psychology या Dark Psychology Fact' चुनना है जो इस लिस्ट में न हो: [{past_topics}].
+You are a viral Indian YouTube Shorts & Instagram Reels creator specializing in Dark Psychology, Human Behavior, and Chanakya/Stoic Mindset in Hindi.
+Pick a raw, gripping psychological fact or life truth NOT in this list: [{past_topics}].
 
-नियम (Rules):
-1. पहले 3 सेकंड (Hook): शुरुआत सीधे किसी चौंकाने वाली स्थिति या सवाल से करो ताकि देखने वाला स्क्रॉल न कर सके। कभी भी 'क्या आप जानते हैं' या 'नमस्कार दोस्तों' से शुरुआत मत करो।
-2. भाषा और टोन: सरल, दमदार और रहस्यमयी हिंदी/हिंग्लिश का इस्तेमाल करो। वाक्य छोटे और तेज़ रखें।
-3. लंबाई: स्क्रिप्ट ठीक 35 से 42 सेकंड (लगभग 85-100 शब्द) की होनी चाहिए।
-4. अंत (Loop/CTA): आखिरी लाइन ऐसी हो जो व्यूअर को सोचने पर मजबूर करे या कमेंट करने के लिए उकसाए।
-5. विज़ुअल कीवर्ड: Pixabay से डार्क, मूडी या ब्रेन से जुड़े वीडियो खोजने के लिए 2 शब्दों का सटीक English कीवर्ड दो।
+STRICT VIRAL RULES:
+1. THE 3-SECOND HOOK: The very first sentence MUST stop Indian viewers instantly (e.g., "कभी भी किसी को अपना अगला कदम मत बताओ, वरना..." or "एक ऐसा साइकोलॉजी ट्रिक जिससे लोग आपकी इज़्ज़त करने लगेंगे..."). NEVER start with "नमस्कार दोस्तों" or "आज हम बात करेंगे".
+2. PACING & LENGTH: 85 to 105 words in natural spoken Hindi (Devanagari script), around 35-42 seconds. Short, punchy sentences. Zero brackets, asterisks, emojis, or hashtags.
+3. HINGLISH CAPTIONS: Also provide the exact same script written in clean Roman Hinglish (English alphabet, e.g. "KABHI BHI KISI KO APNA AGLA KADAM MAT BATAO") so on-screen subtitles render crisply without font glitches.
+4. VISUAL KEYWORDS: Give 3 distinct 2-word dark/cinematic English search keywords for Pixabay (e.g., "dark chess", "night city", "thinking man").
 
-सिर्फ़ नीचे दिए गए JSON फॉर्मेट में जवाब दो (कोई एक्स्ट्रा टेक्स्ट या मार्कडाउन नहीं):
+Respond strictly in JSON:
 {{
-  "topic": "टॉपिक का 3-4 शब्दों का नाम",
-  "title": "जिज्ञासा जगाने वाला हिंदी टाइटल (60 अक्षर से कम) #shorts #psychology #hindifacts",
-  "description": "वीडियो का छोटा विवरण, 1 सवाल कमेंट के लिए, और 5 वायरल हैशटैग्स",
-  "script": "सिर्फ़ बोलने वाली स्क्रिप्ट (बिना किसी ब्रैकेट, स्टार या इमोजी के)",
-  "search_keyword": "dark mystery silhouette"
+  "topic": "short topic name",
+  "title": "Catchy Hindi/Hinglish Viral Title under 65 chars #shorts #psychology #hindifacts",
+  "description": "Engaging 2-line Hindi summary + #darkpsychology #psychologyfacts #hindishorts #mindcrafted #motivation",
+  "script_hindi": "Full 95-word spoken Hindi script in Devanagari",
+  "script_hinglish": "Exact same 95-word script in Roman Hinglish for on-screen subtitles",
+  "keywords": ["dark chess", "night city", "silhouette man"]
 }}
 """
 
@@ -44,17 +46,14 @@ response = None
 models_to_try = ["gemini-2.5-flash-lite", "gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-2.0-flash"]
 for m in models_to_try:
     try:
-        print("Trying model:", m)
         response = client.models.generate_content(model=m, contents=prompt)
         if response and response.text:
-            print("Success with model:", m)
             break
-    except Exception as e:
-        print(f"Model {m} failed:", e)
+    except Exception:
         time.sleep(3)
 
 if not response or not response.text:
-    raise RuntimeError("All Gemini models are currently busy.")
+    raise RuntimeError("All Gemini models busy.")
 
 clean_json = response.text.replace("```json", "").replace("```", "").strip()
 data = json.loads(clean_json)
@@ -63,156 +62,137 @@ with open(history_file, "a") as f:
     f.write(data["topic"] + ", ")
 
 async def make_audio():
-    communicate = edge_tts.Communicate(data["script"], "hi-IN-MadhurNeural", rate="+15%", pitch="-2Hz")
+    communicate = edge_tts.Communicate(data["script_hindi"], "hi-IN-MadhurNeural", rate="+8%", pitch="-3Hz")
     await communicate.save("voice.mp3")
 
 try:
     asyncio.run(make_audio())
-    print("Audio created with Edge-TTS")
-except Exception as e:
-    print("Edge-TTS blocked, switching to Google TTS:", e)
-    tts = gTTS(text=data["script"], lang="hi", slow=False)
+except Exception:
+    tts = gTTS(text=data["script_hindi"], lang="hi", slow=False)
     tts.save("voice.mp3")
-    print("Audio created with gTTS")
 
 audio = AudioFileClip("voice.mp3")
 duration = audio.duration
 
-pix_url = "https://" + "pixabay.com" + "/api/videos/"
-res = requests.get(f"{pix_url}?key={PIXABAY_KEY}&q={data['search_keyword']}&per_page=5").json()
+# Fetch HD clips from 3 keywords for fast 3.5-second cuts
+pix_url = "".join(["https://", "pixabay", ".com/api/videos/"])
+all_hits = []
+for kw in data.get("keywords", ["dark chess", "night city", "silhouette"]):
+    res = requests.get(f"{pix_url}?key={PIXABAY_KEY}&q={kw}&per_page=5").json()
+    all_hits.extend(res.get("hits", []))
 
-hits = res.get("hits", [])
-if not hits:
-    hits = requests.get(f"{pix_url}?key={PIXABAY_KEY}&q=dark+night&per_page=5").json().get("hits", [])
+if len(all_hits) < 4:
+    all_hits.extend(requests.get(f"{pix_url}?key={PIXABAY_KEY}&q=dark+moody&per_page=8").json().get("hits", []))
 
 clips = []
 total_vid_len = 0
-for i, hit in enumerate(hits):
-    if total_vid_len >= duration:
-        break
-    vid_url = hit["videos"]["medium"]["url"]
-    vid_data = requests.get(vid_url).content
-    fname = f"clip_{i}.mp4"
+idx = 0
+cut_length = 3.5
+
+while total_vid_len < duration and all_hits:
+    hit = all_hits[idx % len(all_hits)]
+    idx += 1
+    vid_url = hit["videos"].get("large", hit["videos"]["medium"])["url"]
+    fname = f"clip_{idx}.mp4"
     with open(fname, "wb") as f:
-        f.write(vid_data)
-    clip = VideoFileClip(fname).resize(height=1920)
+        f.write(requests.get(vid_url).content)
+    clip = VideoFileClip(fname)
+    sub_dur = min(cut_length, clip.duration, duration - total_vid_len)
+    if sub_dur <= 0.5:
+        break
+    clip = clip.subclip(0, sub_dur).resize(height=1920)
     if clip.w > 1080:
         clip = clip.crop(x_center=clip.w / 2, width=1080)
     else:
         clip = clip.resize(width=1080)
+    clip = clip.fl_image(lambda frame: (frame * 0.65).astype("uint8"))
     clips.append(clip)
-    total_vid_len += clip.duration
+    total_vid_len += sub_dur
 
-final_video = concatenate_videoclips(clips, method="compose")
-if final_video.duration > duration:
-    final_video = final_video.subclip(0, duration)
-final_video = final_video.set_audio(audio)
+base_video = concatenate_videoclips(clips, method="compose")
+
+# Generate Dynamic Hinglish Captions (3 words at a time)
+caption_source = data.get("script_hinglish", data["script_hindi"])
+words = caption_source.split()
+chunks = [" ".join(words[i:i+3]).upper() for i in range(0, len(words), 3)]
+chunk_dur = duration / max(len(chunks), 1)
+
+def make_caption_clip(text, start_t, dur_t, is_hook=False):
+    img = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    try:
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 76)
+    except Exception:
+        font = ImageFont.load_default()
+    bbox = draw.textbbox((0, 0), text, font=font)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    x, y = (1080 - tw) // 2, 920
+    for dx in range(-5, 6):
+        for dy in range(-5, 6):
+            draw.text((x + dx, y + dy), text, font=font, fill=(0, 0, 0, 255))
+    text_color = (255, 215, 0, 255) if is_hook else (255, 255, 255, 255)
+    draw.text((x, y), text, font=font, fill=text_color)
+    return ImageClip(np.array(img)).set_start(start_t).set_duration(dur_t)
+
+caption_clips = [
+    make_caption_clip(chunk, i * chunk_dur, chunk_dur, is_hook=(i < 2))
+    for i, chunk in enumerate(chunks)
+]
+
+final_video = CompositeVideoClip([base_video] + caption_clips).set_audio(audio)
 final_video.write_videofile("final_short.mp4", fps=24, codec="libx264", audio_codec="aac")
 
+# 1. Upload to YouTube Shorts
 creds = Credentials(
     token=None,
-    refresh_token=os.environ["YT_REFRESH_TOKEN"],
+    refresh_token=os.environ["YT_REFRESH_TOKEN"].strip(),
     token_uri="".join(["https://", "oauth2.", "google", "apis.com", "/token"]),
-    client_id=os.environ["YT_CLIENT_ID"],
-    client_secret=os.environ["YT_CLIENT_SECRET"]
+    client_id=os.environ["YT_CLIENT_ID"].strip(),
+    client_secret=os.environ["YT_CLIENT_SECRET"].strip()
 )
-
-
 youtube = build("youtube", "v3", credentials=creds)
 
-tomorrow_utc = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)).replace(hour=12, minute=30, second=0)
-publish_time = tomorrow_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+tomorrow_ist = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5, minutes=30) + datetime.timedelta(days=1)).replace(hour=18, minute=0, second=0)
+publish_utc = (tomorrow_ist - datetime.timedelta(hours=5, minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 body = {
     "snippet": {
         "title": data["title"][:95],
         "description": data["description"],
-        "categoryId": "27"
+        "categoryId": "27",
+        "defaultLanguage": "hi",
+        "defaultAudioLanguage": "hi"
     },
     "status": {
         "privacyStatus": "private",
-        "publishAt": publish_time,
+        "publishAt": publish_utc,
         "selfDeclaredMadeForKids": False
     }
 }
 
 media = MediaFileUpload("final_short.mp4", chunksize=-1, resumable=True)
-request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
-request.execute()
-print("Success! Video Scheduled for:", publish_time)
-# --- Instagram Reels Auto-Upload ---
-import subprocess
+youtube.videos().insert(part="snippet,status", body=body, media_body=media).execute()
+print("Success! Pro Hindi Short Scheduled for:", publish_utc)
 
-ig_user_id = os.environ.get("IG_USER_ID", "").strip()
+# 2. Upload to Instagram Reels (Auto-shares to Facebook Page via Crossposting)
+ig_id = os.environ.get("IG_ACCOUNT_ID", "").strip()
 ig_token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
-
-if ig_user_id and ig_token:
+if ig_id and ig_token:
     try:
-        print("Uploading video to GitHub temporary branch for Instagram...")
-        subprocess.run(["git", "config", "--local", "user.email", "action@github.com"], check=True)
-        subprocess.run(["git", "config", "--local", "user.name", "GitHub Action"], check=True)
-        subprocess.run(["git", "add", "-f", "final_short.mp4"], check=True)
-        subprocess.run(["git", "commit", "-m", "Temp video for IG"], check=True)
-        subprocess.run(["git", "push"], check=True)
-
-        repo_name = os.environ.get("GITHUB_REPOSITORY", "anupkumarsinghrajput9-coder/MindCrafted-")
-        raw_host = "".join(["https://", "raw.", "github", "usercontent.com", "/"])
-        video_public_url = f"{raw_host}{repo_name}/main/final_short.mp4"
-        print("Public Video URL:", video_public_url)
-        time.sleep(5)
-
-        graph_base = "".join(["https://", "graph.face", "book.com", "/v21.0/", ig_user_id])
-        caption_text = f"{data['title']}\n\n{data['description']}"
-        create_res = requests.post(
-            f"{graph_base}/media",
-            data={
-                "media_type": "REELS",
-                "video_url": video_public_url,
-                "caption": caption_text,
-                "share_to_feed": "true",
-                "access_token": ig_token
-            }
-        ).json()
-        print("IG Container:", create_res)
-
-        container_id = create_res.get("id")
-        if container_id:
-            for _ in range(18):
-                time.sleep(10)
-                status_res = requests.get(
-                    "".join(["https://", "graph.face", "book.com", "/v21.0/", container_id]),
-                    params={"fields": "status_code", "access_token": ig_token}
-                ).json()
-                print("IG Status:", status_res)
-                if status_res.get("status_code") == "FINISHED":
-                    break
-            pub_res = requests.post(
-                f"{graph_base}/media_publish",
-                data={"creation_id": container_id, "access_token": ig_token}
-            ).json()
-            print("Success! Instagram Reel Published:", pub_res)        # --- Facebook Page Auto-Post (Reels/Video) ---
-        pages_url = "".join(["https://", "graph.face", "book.com", "/v21.0/", "me/accounts"])
-        pages_res = requests.get(pages_url, params={"access_token": ig_token}).json()
-        for pg in pages_res.get("data", []):
-            if "mindcrafted" in pg.get("name", "").lower():
-                pg_id = pg["id"]
-                pg_token = pg["access_token"]
-                fb_vid_url = "".join(["https://", "graph.face", "book.com", "/v21.0/", pg_id, "/videos"])
-                fb_res = requests.post(
-                    fb_vid_url,
-                    data={
-                        "file_url": video_public_url,
-                        "description": caption_text,
-                        "access_token": pg_token
-                    }
-                ).json()
-                print("Success! Facebook Page Video Published:", fb_res)
-                break
-
-
-        subprocess.run(["git", "rm", "-f", "final_short.mp4"], check=True)
-        subprocess.run(["git", "commit", "-m", "Clean temp video"], check=True)
-        subprocess.run(["git", "push"], check=True)
-    except Exception as ig_err:
-        print("Instagram Upload Error:", ig_err)
-
+        catbox_url = "".join(["https://", "catbox", ".moe/user/api.php"])
+        with open("final_short.mp4", "rb") as vf:
+            vid_link = requests.post(catbox_url, data={"reqtype": "fileupload"}, files={"fileToUpload": vf}).text.strip()
+        graph_base = "".join(["https://", "graph.face", "book.com"])
+        c_res = requests.post(f"{graph_base}{ig_id}/media", data={
+            "media_type": "REELS",
+            "video_url": vid_link,
+            "caption": f"{data['title']}\n\n{data['description']}",
+            "access_token": ig_token
+        }).json()
+        cid = c_res.get("id")
+        if cid:
+            time.sleep(25)
+            requests.post(f"{graph_base}{ig_id}/media_publish", data={"creation_id": cid, "access_token": ig_token})
+            print("Success! Pro Hindi Reel Published to Instagram!")
+    except Exception as e:
+        print("IG Upload warning:", e)
