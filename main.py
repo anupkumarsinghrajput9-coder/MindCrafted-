@@ -182,6 +182,7 @@ if ig_id and ig_token:
         catbox_url = "".join(["https://", "catbox", ".moe/user/api.php"])
         with open("final_short.mp4", "rb") as vf:
             vid_link = requests.post(catbox_url, data={"reqtype": "fileupload"}, files={"fileToUpload": vf}).text.strip()
+        print("Catbox Video URL:", vid_link)
         graph_base = "".join(["https://", "graph.face", "book.com"])
         c_res = requests.post(f"{graph_base}{ig_id}/media", data={
             "media_type": "REELS",
@@ -189,10 +190,16 @@ if ig_id and ig_token:
             "caption": f"{data['title']}\n\n{data['description']}",
             "access_token": ig_token
         }).json()
+        print("IG Container Response:", c_res)
         cid = c_res.get("id")
         if cid:
-            time.sleep(25)
-            requests.post(f"{graph_base}{ig_id}/media_publish", data={"creation_id": cid, "access_token": ig_token})
-            print("Success! Pro Hindi Reel Published to Instagram!")
+            for _ in range(12):
+                time.sleep(10)
+                st = requests.get(f"{graph_base}{cid}", params={"fields": "status_code", "access_token": ig_token}).json()
+                print("IG Status:", st)
+                if st.get("status_code") == "FINISHED":
+                    break
+            pub_res = requests.post(f"{graph_base}{ig_id}/media_publish", data={"creation_id": cid, "access_token": ig_token}).json()
+            print("IG Publish Response:", pub_res)
     except Exception as e:
-        print("IG Upload warning:", e)
+        print("IG Upload error:", e)
